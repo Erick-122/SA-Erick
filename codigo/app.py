@@ -3,28 +3,36 @@ import json
 import os
 import re
 import socketserver
+import sqlite3
 import threading
 import webbrowser
 
 PORT = 8000
-ARQUIVO_ALUNOS = "alunos.json"
+DB_ARQUIVO = "escola.db"
 PREPOSICOES = {"da", "de", "do", "das", "dos", "e"}
 
 
-def carregar_alunos():
-    if not os.path.exists(ARQUIVO_ALUNOS):
-        return []
-    try:
-        with open(ARQUIVO_ALUNOS, "r", encoding="utf-8") as arquivo:
-            dados = json.load(arquivo)
-            return dados if isinstance(dados, list) else []
-    except (json.JSONDecodeError, OSError):
-        return []
+def conectar_db():
+    conn = sqlite3.connect(DB_ARQUIVO)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
-def salvar_alunos(alunos):
-    with open(ARQUIVO_ALUNOS, "w", encoding="utf-8") as arquivo:
-        json.dump(alunos, arquivo, ensure_ascii=False, indent=2)
+def inicializar_db():
+    with conectar_db() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS alunos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nome TEXT NOT NULL UNIQUE,
+                nota1 REAL NOT NULL CHECK (nota1 >= 0 AND nota1 <= 10),
+                nota2 REAL NOT NULL CHECK (nota2 >= 0 AND nota2 <= 10),
+                nota3 REAL NOT NULL CHECK (nota3 >= 0 AND nota3 <= 10),
+                media REAL NOT NULL
+            )
+            """
+        )
+        conn.commit()
 
 
 def formatar_nome(texto):
@@ -46,12 +54,128 @@ def calcular_situacao(media):
     return {"texto": "Reprovado(a)", "classe": "reprovado"}
 
 
+def serializar_aluno(row):
+    media = round(float(row["media"]), 2)
+    return {
+        "id": row["id"],
+        "nome": row["nome"],
+        "notas": [float(row["nota1"]), float(row["nota2"]), float(row["nota3"])],
+        "media": media,
+        "situacao": calcular_situacao(media),
+    }
+
+
+def listar_alunos():
+    with conectar_db() as conn:
+        rows = conn.execute(
+            "SELECT id, nome, nota1, nota2, nota3, media FROM alunos ORDER BY id ASC"
+        ).fetchall()
+    return [serializar_aluno(r) for r in rows]
+
+
+def criar_aluno(nome_bruto, notas):
+    nome_limpo = re.sub(r"\s+", " ", str(nome_bruto).strip())
+    if not nome_limpo or not re.match(r"^[A-Za-zÀ-ÿ\s]+$", nome_limpo):
+        return None, "Erro: Digite um nome válido contendo apenas letras."
+
+    nome_formatado = formatar_nome(nome_limpo)
+    if not isinstance(notas, list) or len(notas) != 3:
+        return None, "Erro: Informe exatamente 3 notas."
+
+    try:
+        n1, n2, n3 = [float(x) for x in notas]
+    except (TypeError, ValueError):
+        return None, "Erro: As notas devem ser numéricas."
+
+    if any(n < 0 or n > 10 for n in (n1, n2, n3)):
+        return None, "Erro: Todas as notas devem estar entre 0 e 10."
+
+    media = round((n1 + n2 + n3) / 3.0, 2)
+
+    try:
+        with conectar_db() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO alunos (nome, nota1, nota2, nota3, media)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (nome_formatado, n1, n2, n3, media),
+            )
+            conn.commit()
+            novo_id = cursor.lastrowid
+            row = conn.execute(
+                "SELECT id, nome, nota1, nota2, nota3, media FROM alunos WHERE id = ?",
+                (novo_id,),
+            ).fetchone()
+        return serializar_aluno(row), None
+    except sqlite3.IntegrityError:
+        return None, f"Erro: O aluno(a) '{nome_formatado}' já está cadastrado(a)."
+
+
+def atualizar_aluno(aluno_id, nome_bruto, notas):
+    nome_limpo = re.sub(r"\s+", " ", str(nome_bruto).strip())
+    if not nome_limpo or not re.match(r"^[A-Za-zÀ-ÿ\s]+$", nome_limpo):
+        return None, "Erro: Digite um nome válido contendo apenas letras."
+
+    nome_formatado = formatar_nome(nome_limpo)
+    if not isinstance(notas, list) or len(notas) != 3:
+        return None, "Erro: Informe exatamente 3 notas."
+
+    try:
+        n1, n2, n3 = [float(x) for x in notas]
+    except (TypeError, ValueError):
+        return None, "Erro: As notas devem ser numéricas."
+
+    if any(n < 0 or n > 10 for n in (n1, n2, n3)):
+        return None, "Erro: Todas as notas devem estar entre 0 e 10."
+
+    media = round((n1 + n2 + n3) / 3.0, 2)
+
+    try:
+        with conectar_db() as conn:
+            existente = conn.execute(
+                "SELECT id FROM alunos WHERE id = ?", (aluno_id,)
+            ).fetchone()
+            if not existente:
+                return None, "Aluno não encontrado."
+
+            conn.execute(
+                """
+                UPDATE alunos
+                SET nome = ?, nota1 = ?, nota2 = ?, nota3 = ?, media = ?
+                WHERE id = ?
+                """,
+                (nome_formatado, n1, n2, n3, media, aluno_id),
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT id, nome, nota1, nota2, nota3, media FROM alunos WHERE id = ?",
+                (aluno_id,),
+            ).fetchone()
+        return serializar_aluno(row), None
+    except sqlite3.IntegrityError:
+        return None, f"Erro: Já existe outro aluno(a) chamado(a) '{nome_formatado}'."
+
+
+def excluir_aluno(aluno_id):
+    with conectar_db() as conn:
+        cursor = conn.execute("DELETE FROM alunos WHERE id = ?", (aluno_id,))
+        conn.commit()
+        return cursor.rowcount > 0
+
+
+def limpar_alunos():
+    with conectar_db() as conn:
+        conn.execute("DELETE FROM alunos")
+        conn.commit()
+
+
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema Escolar — Controle de Notas</title>
+    <title>Sistema Escolar — Controle de Notas (SQLite CRUD)</title>
     <style>
         :root {
             --bg-page: #f1f5f9;
@@ -169,7 +293,6 @@ HTML_PAGE = """<!DOCTYPE html>
             margin: -72px auto 0;
         }
 
-        /* KPIs / Estatísticas */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(5, 1fr);
@@ -232,7 +355,6 @@ HTML_PAGE = """<!DOCTYPE html>
             margin-top: 4px;
         }
 
-        /* Cartões Principais */
         .card {
             background: var(--bg-card);
             padding: 24px;
@@ -284,6 +406,12 @@ HTML_PAGE = """<!DOCTYPE html>
             align-items: end;
         }
 
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
         .form-group {
             display: flex;
             flex-direction: column;
@@ -322,7 +450,7 @@ HTML_PAGE = """<!DOCTYPE html>
             background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
             color: #ffffff;
             border: none;
-            padding: 0 22px;
+            padding: 0 20px;
             border-radius: var(--radius-md);
             font-size: 0.94rem;
             font-weight: 600;
@@ -339,11 +467,18 @@ HTML_PAGE = """<!DOCTYPE html>
         .btn-primary:hover {
             filter: brightness(1.06);
             transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.32);
         }
 
-        .btn-primary:active {
-            transform: translateY(0);
+        .btn-cancel {
+            height: 44px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1.5px solid #cbd5e1;
+            padding: 0 14px;
+            border-radius: var(--radius-md);
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
         }
 
         .erro {
@@ -354,7 +489,6 @@ HTML_PAGE = """<!DOCTYPE html>
             min-height: 20px;
         }
 
-        /* Barra de Ferramentas da Tabela */
         .toolbar {
             display: flex;
             gap: 10px;
@@ -401,7 +535,6 @@ HTML_PAGE = """<!DOCTYPE html>
             color: var(--danger);
         }
 
-        /* Tabela */
         .table-wrapper {
             overflow-x: auto;
             border-radius: 12px;
@@ -510,6 +643,27 @@ HTML_PAGE = """<!DOCTYPE html>
         .recuperacao { background-color: var(--warning-bg); color: var(--warning-text); }
         .reprovado { background-color: var(--danger-bg); color: var(--danger-text); }
 
+        .acoes-grupo {
+            display: inline-flex;
+            gap: 6px;
+        }
+
+        .btn-edit {
+            background: #eff6ff;
+            color: var(--primary);
+            border: 1px solid #bfdbfe;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-edit:hover {
+            background: #dbeafe;
+        }
+
         .btn-delete {
             background: transparent;
             color: #94a3b8;
@@ -544,10 +698,7 @@ HTML_PAGE = """<!DOCTYPE html>
             .form-grid {
                 grid-template-columns: 1fr 1fr 1fr;
             }
-            .form-group:first-child {
-                grid-column: 1 / -1;
-            }
-            .btn-primary {
+            .form-group:first-child, .form-actions {
                 grid-column: 1 / -1;
             }
             .stats-grid {
@@ -580,7 +731,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div class="brand-icon">🎓</div>
             <div>
                 <h1>Sistema Escolar</h1>
-                <p>Gestão de notas, médias e desempenho da turma</p>
+                <p>Gestão de notas, médias e desempenho da turma • SQLite</p>
             </div>
         </div>
         <div class="regras-pill">
@@ -592,7 +743,6 @@ HTML_PAGE = """<!DOCTYPE html>
 </div>
 
 <div class="container">
-    <!-- Indicadores Gerais -->
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-top"><span>Total de Alunos</span><span>👥</span></div>
@@ -621,17 +771,17 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
     </div>
 
-    <!-- Formulário de Cadastro -->
     <div class="card">
         <div class="card-header">
             <div class="card-title">
-                <h2>Cadastrar Novo Aluno</h2>
+                <h2 id="tituloForm">Cadastrar Novo Aluno</h2>
             </div>
             <div class="preview-box" id="previewMedia">
                 Prévia da média: <strong>—</strong>
             </div>
         </div>
         <form id="formAluno" novalidate>
+            <input type="hidden" id="alunoId" value="">
             <div class="form-grid">
                 <div class="form-group">
                     <label for="nome">Nome Completo</label>
@@ -649,13 +799,15 @@ HTML_PAGE = """<!DOCTYPE html>
                     <label for="n3">3ª Avaliação</label>
                     <input type="number" id="n3" step="0.1" min="0" max="10" placeholder="0.0" required>
                 </div>
-                <button type="submit" class="btn-primary">+ Adicionar</button>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary" id="btnSalvar">+ Adicionar</button>
+                    <button type="button" class="btn-cancel" id="btnCancelar" style="display:none;">Cancelar</button>
+                </div>
             </div>
             <div id="mensagemErro" class="erro" role="alert"></div>
         </form>
     </div>
 
-    <!-- Relatório da Turma -->
     <div class="card">
         <div class="card-header">
             <div class="card-title">
@@ -678,12 +830,12 @@ HTML_PAGE = """<!DOCTYPE html>
             <table>
                 <thead>
                     <tr>
-                        <th>#</th>
+                        <th>ID</th>
                         <th>Aluno(a)</th>
                         <th>Notas (1ª / 2ª / 3ª)</th>
                         <th>Média Final</th>
                         <th>Situação</th>
-                        <th style="text-align: right;">Ação</th>
+                        <th style="text-align: right;">Ações</th>
                     </tr>
                 </thead>
                 <tbody id="tabelaAlunos">
@@ -715,6 +867,10 @@ HTML_PAGE = """<!DOCTYPE html>
     let alunos = [];
 
     const form = document.getElementById('formAluno');
+    const campoId = document.getElementById('alunoId');
+    const tituloForm = document.getElementById('tituloForm');
+    const btnSalvar = document.getElementById('btnSalvar');
+    const btnCancelar = document.getElementById('btnCancelar');
     const mensagemErro = document.getElementById('mensagemErro');
     const btnLimparTudo = document.getElementById('btnLimparTudo');
     const btnExportarCsv = document.getElementById('btnExportarCsv');
@@ -729,28 +885,33 @@ HTML_PAGE = """<!DOCTYPE html>
         atualizarInterface();
     }
 
-    async function sincronizarAlunos() {
-        await fetch('/api/alunos', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(alunos)
-        });
+    function resetarFormulario() {
+        campoId.value = '';
+        tituloForm.textContent = 'Cadastrar Novo Aluno';
+        btnSalvar.textContent = '+ Adicionar';
+        btnCancelar.style.display = 'none';
+        mensagemErro.textContent = '';
+        form.reset();
+        atualizarPrevia();
     }
 
-    function formatarNome(texto) {
-        return texto
-            .trim()
-            .replace(/\\s+/g, ' ')
-            .toLowerCase()
-            .split(' ')
-            .map((palavra, indice) => {
-                if (indice > 0 && preposicoes.has(palavra)) {
-                    return palavra;
-                }
-                return palavra.charAt(0).toUpperCase() + palavra.slice(1);
-            })
-            .join(' ');
+    function iniciarEdicao(id) {
+        const aluno = alunos.find(a => a.id === id);
+        if (!aluno) return;
+        campoId.value = aluno.id;
+        document.getElementById('nome').value = aluno.nome;
+        document.getElementById('n1').value = aluno.notas[0];
+        document.getElementById('n2').value = aluno.notas[1];
+        document.getElementById('n3').value = aluno.notas[2];
+        tituloForm.textContent = `Editando Aluno #${aluno.id}`;
+        btnSalvar.textContent = '💾 Salvar Alterações';
+        btnCancelar.style.display = 'inline-flex';
+        mensagemErro.textContent = '';
+        atualizarPrevia();
+        document.getElementById('nome').focus();
     }
+
+    btnCancelar.addEventListener('click', resetarFormulario);
 
     function iniciais(nome) {
         const partes = nome.trim().split(/\\s+/);
@@ -783,70 +944,59 @@ HTML_PAGE = """<!DOCTYPE html>
 
     inputsNotas.forEach(inp => inp.addEventListener('input', atualizarPrevia));
 
-    async function removerAluno(index) {
-        alunos.splice(index, 1);
-        await sincronizarAlunos();
-        atualizarInterface();
+    async function removerAluno(id) {
+        const resposta = await fetch(`/api/alunos/${id}`, { method: 'DELETE' });
+        if (resposta.ok) {
+            if (campoId.value === String(id)) resetarFormulario();
+            await carregarAlunos();
+        }
     }
 
     form.addEventListener('submit', async function(evento) {
         evento.preventDefault();
         mensagemErro.textContent = "";
 
-        const nomeBruto = document.getElementById('nome').value;
-        const [n1, n2, n3] = inputsNotas.map(inp => parseFloat(inp.value));
-        const nomeLimpo = nomeBruto.trim().replace(/\\s+/g, ' ');
+        const idEdicao = campoId.value;
+        const nome = document.getElementById('nome').value;
+        const notas = inputsNotas.map(inp => parseFloat(inp.value));
 
-        if (!nomeLimpo || !/^[A-Za-zÀ-ÿ\\s]+$/.test(nomeLimpo)) {
-            mensagemErro.textContent = "Erro: Digite um nome válido contendo apenas letras.";
-            return;
-        }
+        const url = idEdicao ? `/api/alunos/${idEdicao}` : '/api/alunos';
+        const metodo = idEdicao ? 'PUT' : 'POST';
 
-        const nomeFormatado = formatarNome(nomeLimpo);
-
-        if (alunos.some(a => a.nome.toLowerCase() === nomeFormatado.toLowerCase())) {
-            mensagemErro.textContent = `Erro: O aluno(a) '${nomeFormatado}' já está cadastrado(a).`;
-            return;
-        }
-
-        if ([n1, n2, n3].some(n => Number.isNaN(n) || n < 0 || n > 10)) {
-            mensagemErro.textContent = "Erro: Todas as notas devem estar entre 0 e 10.";
-            return;
-        }
-
-        const media = Number(((n1 + n2 + n3) / 3).toFixed(2));
-        const situacao = calcularSituacao(media);
-
-        alunos.push({
-            nome: nomeFormatado,
-            notas: [n1, n2, n3],
-            media: media,
-            situacao: situacao
+        const resposta = await fetch(url, {
+            method: metodo,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nome, notas })
         });
 
-        await sincronizarAlunos();
-        form.reset();
-        atualizarPrevia();
+        const corpo = await resposta.json();
+        if (!resposta.ok) {
+            mensagemErro.textContent = corpo.erro || "Erro ao salvar aluno.";
+            return;
+        }
+
+        resetarFormulario();
         document.getElementById('nome').focus();
-        atualizarInterface();
+        await carregarAlunos();
     });
 
     btnLimparTudo.addEventListener('click', async function() {
         if (alunos.length === 0) return;
-        if (confirm('Tem certeza que deseja remover todos os alunos?')) {
-            alunos = [];
-            await sincronizarAlunos();
-            atualizarInterface();
+        if (confirm('Tem certeza que deseja remover todos os alunos do banco de dados?')) {
+            await fetch('/api/alunos', { method: 'DELETE' });
+            resetarFormulario();
+            await carregarAlunos();
         }
     });
 
     btnExportarCsv.addEventListener('click', function() {
         if (alunos.length === 0) return;
         const linhas = [
-            ['Aluno', 'Nota 1', 'Nota 2', 'Nota 3', 'Media', 'Situacao'].join(';')
+            ['ID', 'Aluno', 'Nota 1', 'Nota 2', 'Nota 3', 'Media', 'Situacao'].join(';')
         ];
         for (const a of alunos) {
             linhas.push([
+                a.id,
                 `"${a.nome}"`,
                 a.notas[0].toFixed(1).replace('.', ','),
                 a.notas[1].toFixed(1).replace('.', ','),
@@ -912,13 +1062,11 @@ HTML_PAGE = """<!DOCTYPE html>
         const termo = filtroNome.value.trim().toLowerCase();
         const situacaoSelecionada = filtroSituacao.value;
 
-        const filtrados = alunos
-            .map((aluno, index) => ({ aluno, index }))
-            .filter(({ aluno }) => {
-                const bateNome = aluno.nome.toLowerCase().includes(termo);
-                const bateSituacao = situacaoSelecionada === 'todos' || aluno.situacao.classe === situacaoSelecionada;
-                return bateNome && bateSituacao;
-            });
+        const filtrados = alunos.filter(aluno => {
+            const bateNome = aluno.nome.toLowerCase().includes(termo);
+            const bateSituacao = situacaoSelecionada === 'todos' || aluno.situacao.classe === situacaoSelecionada;
+            return bateNome && bateSituacao;
+        });
 
         if (filtrados.length === 0) {
             tabela.innerHTML = `
@@ -931,7 +1079,7 @@ HTML_PAGE = """<!DOCTYPE html>
                     </td>
                 </tr>`;
         } else {
-            tabela.innerHTML = filtrados.map(({ aluno, index }) => {
+            tabela.innerHTML = filtrados.map(aluno => {
                 const [bgAvatar, txtAvatar] = corPorNome(aluno.nome);
                 const notasHtml = aluno.notas
                     .map(n => `<span class="nota-chip">${n.toFixed(1)}</span>`)
@@ -940,7 +1088,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
                 return `
                     <tr>
-                        <td style="color:#64748b;font-weight:600;">${index + 1}</td>
+                        <td style="color:#64748b;font-weight:600;">#${aluno.id}</td>
                         <td>
                             <div class="aluno-info">
                                 <span class="avatar" style="background:${bgAvatar};color:${txtAvatar};">
@@ -960,9 +1108,14 @@ HTML_PAGE = """<!DOCTYPE html>
                         </td>
                         <td><span class="badge ${aluno.situacao.classe}">${aluno.situacao.texto}</span></td>
                         <td style="text-align: right;">
-                            <button type="button" class="btn-delete" onclick="removerAluno(${index})" title="Excluir aluno">
-                                Excluir
-                            </button>
+                            <div class="acoes-grupo">
+                                <button type="button" class="btn-edit" onclick="iniciarEdicao(${aluno.id})" title="Editar aluno">
+                                    Editar
+                                </button>
+                                <button type="button" class="btn-delete" onclick="removerAluno(${aluno.id})" title="Excluir aluno">
+                                    Excluir
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -987,64 +1140,126 @@ HTML_PAGE = """<!DOCTYPE html>
 
 
 class SistemaEscolarHandler(http.server.BaseHTTPRequestHandler):
+    def _enviar_json(self, status_code, payload):
+        corpo = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _ler_corpo_json(self):
+        tamanho = int(self.headers.get("Content-Length", 0))
+        if tamanho <= 0:
+            return None
+        raw = self.rfile.read(tamanho).decode("utf-8")
+        return json.loads(raw)
+
+    def _extrair_id(self):
+        match = re.match(r"^/api/alunos/(\d+)$", self.path)
+        return int(match.group(1)) if match else None
+
     def do_GET(self):
         if self.path == "/api/alunos":
-            dados = carregar_alunos()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(json.dumps(dados, ensure_ascii=False).encode("utf-8"))
+            self._enviar_json(200, listar_alunos())
             return
 
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.end_headers()
-        self.wfile.write(HTML_PAGE.encode("utf-8"))
+        if self.path in ("/", "/index.html"):
+            corpo = HTML_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+            return
+
+        self.send_error(404, "Rota não encontrada")
 
     def do_POST(self):
-        if self.path == "/api/alunos":
-            tamanho = int(self.headers.get("Content-Length", 0))
-            corpo = self.rfile.read(tamanho).decode("utf-8")
-            try:
-                alunos = json.loads(corpo)
-                if not isinstance(alunos, list):
-                    raise ValueError("Lista inválida")
-                alunos_validados = []
-                for item in alunos:
-                    nome = formatar_nome(str(item.get("nome", "")))
-                    notas = [float(x) for x in item.get("notas", [])]
-                    if not nome or len(notas) != 3 or any(n < 0 or n > 10 for n in notas):
-                        continue
-                    media = round(sum(notas) / 3, 2)
-                    alunos_validados.append({
-                        "nome": nome,
-                        "notas": notas,
-                        "media": media,
-                        "situacao": calcular_situacao(media),
-                    })
-                salvar_alunos(alunos_validados)
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(json.dumps({"ok": True, "alunos": alunos_validados}, ensure_ascii=False).encode("utf-8"))
-            except (json.JSONDecodeError, ValueError, TypeError):
-                self.send_response(400)
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(b'{"erro": "Dados invalidos"}')
+        if self.path != "/api/alunos":
+            self.send_error(404, "Rota não encontrada")
             return
 
-        self.send_response(404)
-        self.end_headers()
+        try:
+            dados = self._ler_corpo_json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            self._enviar_json(400, {"erro": "JSON inválido."})
+            return
+
+        if not isinstance(dados, dict):
+            self._enviar_json(400, {"erro": "Envie um objeto com 'nome' e 'notas'."})
+            return
+
+        criado, erro = criar_aluno(dados.get("nome", ""), dados.get("notas", []))
+        if erro:
+            self._enviar_json(400, {"erro": erro})
+            return
+
+        self._enviar_json(201, criado)
+
+    def do_PUT(self):
+        aluno_id = self._extrair_id()
+        if aluno_id is None:
+            self.send_error(404, "Rota não encontrada")
+            return
+
+        try:
+            dados = self._ler_corpo_json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            self._enviar_json(400, {"erro": "JSON inválido."})
+            return
+
+        if not isinstance(dados, dict):
+            self._enviar_json(400, {"erro": "Envie um objeto com 'nome' e 'notas'."})
+            return
+
+        atualizado, erro = atualizar_aluno(
+            aluno_id, dados.get("nome", ""), dados.get("notas", [])
+        )
+        if erro:
+            status = 404 if "não encontrado" in erro else 400
+            self._enviar_json(status, {"erro": erro})
+            return
+
+        self._enviar_json(200, atualizado)
+
+    def do_DELETE(self):
+        if self.path == "/api/alunos":
+            limpar_alunos()
+            self._enviar_json(200, {"mensagem": "Todos os alunos foram removidos."})
+            return
+
+        aluno_id = self._extrair_id()
+        if aluno_id is not None:
+            if excluir_aluno(aluno_id):
+                self._enviar_json(200, {"mensagem": "Aluno excluído com sucesso."})
+            else:
+                self._enviar_json(404, {"erro": "Aluno não encontrado."})
+            return
+
+        self.send_error(404, "Rota não encontrada")
 
     def log_message(self, format, *args):
-        pass
+        return
+
+
+class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+
+def main():
+    inicializar_db()
+    servidor = ThreadingHTTPServer(("127.0.0.1", PORT), SistemaEscolarHandler)
+    url = f"http://127.0.0.1:{PORT}"
+    print(f"Servidor rodando em {url} | Banco SQLite: {os.path.abspath(DB_ARQUIVO)}")
+    threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServidor encerrado.")
+    finally:
+        servidor.server_close()
 
 
 if __name__ == "__main__":
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("127.0.0.1", PORT), SistemaEscolarHandler) as servidor:
-        url = f"http://127.0.0.1:{PORT}"
-        print(f"Sistema rodando em {url} (pressione Ctrl+C para sair)")
-        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
-        servidor.serve_forever()
+    main()

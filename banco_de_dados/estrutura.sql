@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS alunos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    nota1 REAL NOT NULL DEFAULT 0.0,
+    nota2 REAL NOT NULL DEFAULT 0.0,
+    nota3 REAL NOT NULL DEFAULT 0.0,
+    media_final REAL,
+    situacao TEXT
+);
