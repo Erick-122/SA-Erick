@@ -1,98 +1,107 @@
-# Devolutiva formativa — Atividade 02 da SA
+# Devolutiva formativa — B4 da SA
 
 **Estudante:** Erick  
 **Turma:** Rio Negrinho — Tarde  
-**UC:** Programação de Aplicativos  
-**Projeto:** Sistema escolar — controle de notas  
-**Referência de revisão:** 26/11/2026 — commit `459a7521`
+**Unidade Curricular:** Programação de Aplicativos  
+**Projeto:** Sistema escolar — Controle de notas  
+**Atividade:** Banco de dados e operações CRUD  
+**Referência da revisão:** 02/12/2026  
+**Arquivo analisado:** `codigo/app.py`
 
-**Capacidades avaliadas:**
-- CT6 — Aplicar métodos e técnicas de programação.
-- CT7 — Empregar comentários para documentação do código-fonte.
+## O que você já conseguiu desenvolver
 
-## O que você já desenvolveu
+Erick, na avaliação anterior, o sistema utilizava um arquivo JSON para manter os registros dos estudantes.
 
-- Criou uma interface web com formulário de cadastro de alunos, campos de notas e visualização dos resultados.
-- Implementou cálculo de médias, classificação da situação escolar e validação de notas de 0 a 10.
-- Desenvolveu filtros por nome e situação, exclusão de registros e exportação CSV.
-- Utilizou Python para disponibilizar a aplicação via servidor HTTP e armazenar os registros em um arquivo JSON.
-- Separou algumas responsabilidades em funções e implementou tratamento de erros no recebimento e leitura de dados.
+Nesta entrega, você substituiu essa estratégia por um banco SQLite, mantendo as funcionalidades do sistema escolar e acrescentando operações de manipulação dos registros.
 
-## Correções e oportunidades de melhoria
+Pontos positivos identificados:
 
-### 1. Organizar a separação entre interface e código Python
+- Criação da tabela `alunos`.
+- Utilização da função `conectar_db()`.
+- Cadastro de estudantes e suas notas.
+- Consulta dos registros armazenados.
+- Atualização de informações.
+- Exclusão individual de alunos.
+- Utilização de consultas parametrizadas.
+- Tratamento de exceções de integridade.
+- Integração com o servidor HTTP desenvolvido em Python.
 
-O arquivo `codigo/app.py` reúne o servidor e uma grande string com HTML, CSS e JavaScript.
+A utilização de um servidor HTTP próprio, em vez de Flask, é válida para esta atividade.
 
-Já o arquivo `interface/index.html` começa com `HTML_PAGE = """`, que é uma atribuição Python, e não uma instrução HTML.
+## Comparação com a devolutiva anterior
 
-Os arquivos `interface/style.css` e `interface/script.js` estão vazios.
+### 1. Substituição do JSON por banco de dados — ATENDIDO
 
-**Como melhorar:**
+O sistema passou a utilizar SQLite como mecanismo de persistência.
 
-- Deixar o HTML em `index.html`.
-- Deixar o CSS em `style.css`.
-- Deixar o JavaScript em `script.js`.
-- Ajustar o servidor para entregar esses arquivos ou utilizar Flask.
-- Evitar manter duas cópias da mesma página.
+### 2. Implementação do CRUD — ATENDIDO
 
-### 2. Melhorar as validações e a resposta aos erros
+As quatro operações estão presentes no código.
 
-O servidor verifica os nomes e as notas, mas pode descartar registros inválidos silenciosamente.
+### 3. Separação da interface e do servidor — A COMPLEMENTAR
 
-A interface deve informar ao usuário quando o cadastro ou a comunicação com o servidor falhar.
+O arquivo principal ainda concentra uma quantidade extensa de código relacionada ao servidor e à interface.
 
-**Como melhorar:**
+## O que precisa ser corrigido
 
-- Retornar mensagens claras para entradas inválidas.
-- Conferir a resposta do servidor antes de atualizar a interface.
-- Testar campos vazios.
-- Testar textos no lugar de números.
-- Testar notas fora do intervalo permitido.
+### 4. Garantir a consistência da média armazenada
 
-### 3. Documentar a execução do projeto
+A tabela possui campos para as notas e para a média.
 
-O README ainda contém principalmente as orientações gerais da Situação de Aprendizagem.
+Quando uma nota é alterada, a média precisa ser recalculada.
 
-É necessário acrescentar:
+**Como melhorar:** centralizar o cálculo em uma função utilizada pelas operações de cadastro e atualização.
 
-- Objetivo do sistema.
-- Requisitos para execução.
-- Comando de execução: `python codigo/app.py`.
-- No Mac: `python3 codigo/app.py`.
-- Endereço de acesso: `http://127.0.0.1:8000`.
-- Funcionalidades disponíveis.
-- Organização dos arquivos.
-- Funcionamento do armazenamento em JSON.
+Outra possibilidade é calcular a média diretamente durante a consulta.
 
-Acrescente comentários ou docstrings nas funções Python quando forem úteis para explicar as regras de negócio.
+### 5. Proteger a exclusão de todos os registros
+
+O código contém uma operação `DELETE FROM alunos` sem condição.
+
+Esse comando remove todos os registros da tabela.
+
+A funcionalidade deve exigir uma confirmação explícita, diferenciando a exclusão individual da limpeza completa da base.
+
+### 6. Melhorar a organização do arquivo principal
+
+O arquivo possui uma implementação extensa.
+
+Sugestão de estrutura:
+
+    codigo/
+        app.py
+        database.py
+        regras.py
+    interface/
+        index.html
+        style.css
+        script.js
+
+O objetivo não é aumentar a quantidade de arquivos sem necessidade, mas facilitar a localização das funcionalidades.
 
 ## Testes recomendados
 
 | Teste | Resultado esperado |
 |---|---|
-| Cadastrar um aluno com notas 8, 7 e 9 | Média 8,0 e situação de aprovação |
-| Informar nota superior a 10 | Cadastro rejeitado com mensagem compreensível |
-| Filtrar a lista pelo nome | Apenas registros correspondentes são exibidos |
-| Excluir um registro e reiniciar | A exclusão permanece registrada |
-| Exportar os registros | Arquivo CSV contém os dados esperados |
+| Cadastrar aluno com notas válidas | O registro é armazenado |
+| Alterar uma das notas | A média é atualizada corretamente |
+| Informar nota fora do intervalo | O registro não é alterado |
+| Excluir um aluno | Os demais registros permanecem |
+| Cancelar a limpeza da base | Nenhum aluno é excluído |
+| Reiniciar o servidor | Os registros continuam disponíveis |
 
-## Prioridades para a próxima entrega — B4
+## Prioridades para a próxima versão
 
-- [ ] Separar HTML, CSS e JavaScript do código Python.
-- [ ] Integrar o sistema ao banco de dados.
-- [ ] Implementar as operações CRUD.
-- [ ] Garantir a persistência dos registros.
-- [ ] Atualizar o README.
+- [ ] Conferir o cálculo da média durante atualizações.
+- [ ] Proteger a operação de exclusão geral.
+- [ ] Separar gradualmente as responsabilidades.
+- [ ] Documentar a criação do banco.
 - [ ] Executar e registrar os testes.
-- [ ] Publicar as alterações no GitHub.
 
 ## Mensagem final
 
-Erick, sua aplicação já apresenta funcionalidades importantes para o controle de notas.
+Erick, a substituição do JSON pelo SQLite representa uma evolução concreta em relação à entrega anterior.
 
-A próxima etapa é melhorar a organização entre as camadas da aplicação, a comunicação de erros e a documentação, de modo que outro desenvolvedor consiga executar e compreender o projeto sem sua ajuda.
+O sistema já possui as principais operações solicitadas. Agora, concentre-se na consistência dos resultados e na segurança das ações que modificam ou excluem registros.
 
-Continue evoluindo o sistema e procure compreender como cada funcionalidade foi implementada.
-
----
+Procure demonstrar que compreende como o servidor recebe uma solicitação e a transforma em uma operação SQL.
