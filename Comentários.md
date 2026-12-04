@@ -1,3 +1,4 @@
+DOCS: ajustes.md
 # Devolutiva formativa — B4 da SA
 
 **Estudante:** Erick  
@@ -104,4 +105,4 @@ Erick, a substituição do JSON pelo SQLite representa uma evolução concreta e
 
 O sistema já possui as principais operações solicitadas. Agora, concentre-se na consistência dos resultados e na segurança das ações que modificam ou excluem registros.
 
-Procure demonstrar que compreende como o servidor recebe uma solicitação e a transforma em uma operação SQL.
+Procure demonstrar que compreende como o servidor recebe uma solicitação e a transforma em uma operação SQL.  
