@@ -1,124 +1,111 @@
-# Da Ideia ao Código: Construção de Aplicações Funcionais
+# EduPortal
 
-**Curso:** Técnico em Desenvolvimento de Sistemas  
-**Unidade curricular:** Programação de Aplicativos  
-**Situação de Aprendizagem (SA) nº 1**  
-**Material comum às turmas da manhã e da tarde**
+## Sobre o Projeto
 
-## Seu primeiro desafio como desenvolvedor
+O **EduPortal** é um sistema de gerenciamento escolar desenvolvido em Python, criado com o propósito de facilitar a organização e o acompanhamento do desempenho dos alunos.
 
-> Imagine que você acabou de entrar para a equipe de uma empresa de tecnologia.
-> A empresa atende clientes de diferentes setores, e cada cliente deseja
-> automatizar um processo ou resolver um problema.
->
-> Seu papel é **escolher um desses clientes, entender sua necessidade e construir,
-> etapa por etapa, um aplicativo funcional**.
-> Você não precisa ter um projeto pronto: vamos começar pelo código, aprender a
-> criar a interface e depois integrar um banco de dados.
+O sistema permite registrar informações dos estudantes, armazenar suas notas, calcular suas médias e apresentar suas respectivas situações escolares. A proposta é transformar tarefas que normalmente seriam realizadas manualmente em processos mais rápidos, organizados e automatizados.
 
-**Escolha somente um projeto entre as dez opções previstas na SA:**
+O projeto também conta com integração com o banco de dados SQLite, responsável por armazenar as informações cadastradas, permitindo que os dados continuem disponíveis mesmo depois que o programa for encerrado.
 
-1. Delivery de comida
-2. Aplicativo de transporte
-3. Loja de departamentos
-4. Streaming de vídeo
-5. Gerenciamento de estoque
-6. Hospital
-7. Escola
-8. Empresa de Recursos Humanos (RH)
-9. Oficina mecânica
-10. Fábrica de chocolate
+## Objetivo do Sistema
 
-Cada projeto tem particularidades. Pense no que o usuário desse sistema precisa
-fazer, qual informação será recebida e qual resultado o aplicativo deve produzir.
+O principal objetivo do EduPortal é oferecer uma ferramenta que facilite o gerenciamento das informações escolares, ajudando a organizar os registros dos alunos e tornando o acompanhamento das notas mais simples.
 
-Leia a **[Situação de Aprendizagem integral](documentos/SA_INTEGRAL.md)**.
-O texto institucional está reproduzido nessa página, separado das orientações do professor.
+Além disso, o projeto busca aplicar conhecimentos de programação na criação de uma solução para uma necessidade real do ambiente escolar.
 
-## Como o projeto será desenvolvido?
+## Como o Sistema Funciona
 
-| Etapa | Foco | Resultado a demonstrar |
-| --- | --- | --- |
-| **Bloco 2 — Entrega 1** | Código Python | Uma funcionalidade inicial executável; código-fonte organizado e comentado; testes e explicação da solução. |
-| **Etapa de interface** | HTML, CSS e interação | Interface funcional relacionada ao projeto escolhido. |
-| **Etapa de banco de dados** | Modelo relacional e SQL | Estrutura do banco e operações de cadastro, consulta, atualização e exclusão, conforme os requisitos. |
-| **Etapa integradora** | Aplicação completa | Código, interface e banco integrados; documentação técnica e apresentação. |
+O funcionamento do EduPortal é baseado no cadastro e gerenciamento das informações dos alunos.
 
-**Na avaliação prática B2 será cobrado o código Python, não o HTML/CSS nem o banco de dados.**
-As etapas seguintes serão orientadas ao longo das aulas. As datas, critérios
-específicos e instrumentos de avaliação serão comunicados pelo professor.
+Primeiramente, são registrados os dados dos estudantes. Em seguida, o sistema permite inserir três notas para cada aluno e realizar o cálculo automático da média.
 
-### O que observar na Entrega 1 (B2)?
+Depois do cálculo, o programa identifica a situação escolar do estudante, utilizando as regras de aprovação e reprovação definidas no sistema.
 
-- Uma funcionalidade inicial adequada ao problema escolhido.
-- Organização do código, nomes claros e comentários úteis.
-- Aplicação de funções, classes ou módulos, quando apropriado ao problema.
-- Execução e capacidade de explicar o que o programa faz.
-- Testes e verificação de entradas inválidas, quando aplicável.
+As informações são armazenadas no banco de dados SQLite, permitindo consultar os registros posteriormente sem precisar cadastrar tudo novamente.
 
-Esses itens sintetizam as capacidades do bloco; **não substituem o enunciado
-nem os critérios de avaliação comunicados em aula**.
+## Principais Funcionalidades
 
-## Estrutura do repositório
+- **Cadastro de alunos:** organização dos dados dos estudantes.
+- **Registro de notas:** armazenamento de três avaliações por aluno.
+- **Cálculo de médias:** automatização dos cálculos escolares.
+- **Situação escolar:** identificação do resultado de cada estudante.
+- **Armazenamento de dados:** salvamento das informações utilizando SQLite.
+- **Consulta de informações:** recuperação dos dados armazenados no banco.
+- **Organização dos registros:** manutenção das informações dos alunos em uma estrutura organizada.
 
-```text
-.
-├── README.md
-├── documentos/
-│   └── SA_INTEGRAL.md
-├── codigo/
-│   └── app.py
-├── interface/
-│   ├── index.html
-│   ├── style.css
-│   └── script.js
-├── banco_de_dados/
-│   ├── estrutura.sql
-│   └── crud.sql
-└── .gitignore
-```
+## Tecnologias Utilizadas
 
-**Todos os arquivos de código, interface e banco estão vazios propositalmente.**
-Você desenvolverá seu próprio projeto. Não existe solução pronta nesse repositório.
+### Python
+Utilizado para desenvolver a lógica do sistema, controlar as funcionalidades, realizar cálculos e conectar o programa ao banco de dados.
 
-- **`codigo/app.py`**: seu código Python.
-- **`interface/`**: estrutura, estilo e comportamentos da interface.
-- **`banco_de_dados/`**: definição das tabelas e comandos SQL do seu sistema.
-- **`documentos/SA_INTEGRAL.md`**: enunciado e capacidades institucionais da SA.
+### SQLite
+Utilizado para armazenar permanentemente os dados dos alunos, suas notas, médias e situações escolares.
 
-A estrutura é um ponto de partida; o professor orientará possíveis ajustes.
+### SQL
+Utilizado para executar comandos de criação de tabelas, inserção, consulta e recuperação de informações no banco de dados.
 
-## Como registrar e entregar seu trabalho
+### Tkinter
+Utilizado para a construção da interface gráfica, caso aplicável à versão atual do sistema.
 
-1. Leia a SA e selecione seu projeto.
-2. No repositório-base, clique em **Use this template → Create a new repository**.
-3. Crie **um repositório privado na sua própria conta**, com nome identificável para a disciplina.
-4. Clone seu repositório individual no computador e trabalhe nos arquivos da etapa atual.
-5. Faça `commit` e `push` no **seu próprio repositório**, registrando sua evolução.
-6. Compartilhe o link com o professor e, se solicitado, convide-o como colaborador para acesso ao repositório privado.
-7. Apresente a funcionalidade em execução e explique suas decisões técnicas.
+## Estrutura do Banco de Dados
 
-> **Atenção:** não envie suas entregas à `main` do repositório-base do professor.
-> Cada aluno terá histórico próprio, e os trabalhos não serão misturados.
-> Em repositórios privados de contas pessoais, convidar alguém como colaborador
-> também lhe concede permissão de escrita nesse repositório individual.
+O EduPortal utiliza um banco de dados SQLite com uma tabela chamada `alunos`.
 
-### Exemplos de mensagens de commit
+Essa tabela possui os seguintes campos:
 
-- `docs: registra escolha do contexto`
-- `feat: inicia primeira funcionalidade`
-- `refactor: organiza funções e comentários`
-- `test: verifica comportamento com entrada inválida`
+| Campo | Descrição |
+|---|---|
+| id | Identificador único do aluno. |
+| nome | Nome do estudante. |
+| nota1 | Primeira nota. |
+| nota2 | Segunda nota. |
+| nota3 | Terceira nota. |
+| media | Média calculada. |
+| situacao | Resultado escolar. |
+| classe | Identificação visual da situação. |
 
-## Conduta e cuidados
+A utilização do banco de dados permite manter as informações organizadas e facilita sua recuperação quando necessário.
 
-Desenvolva suas próprias soluções, teste o que escrever e esteja preparado para
-explicar o código. Use dados fictícios e **não publique senhas, credenciais,
-chaves de API nem dados pessoais reais**.
+## Integração entre Python e SQLite
 
-**Documento de referência:** [Situação de Aprendizagem nº 1 — Da Ideia ao Código](documentos/SA_INTEGRAL.md).
+Uma das partes importantes do projeto é a comunicação entre Python e SQLite.
 
+O Python é responsável por executar as operações do sistema, enquanto o SQLite guarda os dados em um arquivo de banco de dados.
 
-# Nome do aluno: Erick
-# Nome da turma: Desenvolvimento de sistemas
-# Projeto: escola
+Essa integração permite que o programa envie informações para o banco, consulte os alunos cadastrados e recupere suas notas e resultados.
+
+Dessa maneira, o EduPortal não depende apenas das informações que estão temporariamente na memória do programa.
+
+## Benefícios do Projeto
+
+- Facilita a organização dos dados escolares.
+- Reduz a necessidade de cálculos manuais.
+- Ajuda a evitar erros no cálculo das médias.
+- Permite armazenar informações de maneira permanente.
+- Facilita o acompanhamento do desempenho dos estudantes.
+- Demonstra a aplicação prática da programação na educação.
+
+## Conhecimentos Aplicados
+
+Durante o desenvolvimento do EduPortal, são aplicados conhecimentos de:
+
+- Lógica de programação.
+- Linguagem Python.
+- Funções e estruturas de dados.
+- Manipulação de informações.
+- Banco de dados relacionais.
+- Comandos SQL.
+- Integração entre aplicações e bancos de dados.
+
+## Conclusão
+
+O EduPortal representa uma aplicação prática da tecnologia no ambiente educacional. Por meio dele, é possível demonstrar como a programação pode facilitar atividades escolares, automatizar processos e melhorar a organização das informações.
+
+Além de cumprir sua finalidade de gerenciamento de alunos e notas, o projeto proporciona experiência no desenvolvimento de sistemas e na integração entre diferentes tecnologias.
+
+O objetivo é continuar aprimorando o sistema, adicionando melhorias e novas funcionalidades para torná-lo cada vez mais completo e eficiente.
+
+---
+
+**Desenvolvido como projeto escolar da Unidade Curricular Programação de Aplicativos.**
